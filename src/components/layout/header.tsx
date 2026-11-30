@@ -2,8 +2,10 @@
 
 import { TypingAnimation } from "../ui/typing-animation";
 import { CloudShader } from "../ui/cloud-shader";
-import { Cloudy, CloudyIcon, Moon, Sun, Truck } from "lucide-react";
+import { AirVent, Cloudy, CloudyIcon, Moon, Sun, Truck } from "lucide-react";
 import { useState } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { Button } from "../ui/button";
 
 const navItems = [
   {
@@ -53,8 +55,9 @@ export function Header() {
           aria-label="Thời tiết"
           className="flex size-9 items-center justify-center rounded-xl text-white"
         >
-          <CloudyIcon className="size-5" />
+          <AirVent  className="size-5" />
         </button>
+   
       </div>
     </header>
   );

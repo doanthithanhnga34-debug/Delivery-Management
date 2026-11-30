@@ -1,6 +1,6 @@
 "use client";
 
-import { SubmitEvent, useState, useSyncExternalStore } from "react";
+import { SubmitEvent, useState } from "react";
 import { DollarSign, Send, SquareText, User } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -12,28 +12,18 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/toast";
 import { extractShippingFee } from "../services/extractShippingFee";
 import { TokbokkiButton } from "@/components/layout/button";
-import { saveShipperName, useShipperName } from "@/features/history/hooks/useShipperName";
+import {
+  saveShipperName,
+  useShipperName,
+} from "@/features/history/hooks/useShipperName";
+import { useSWRConfig } from "swr";
+import { getTicketHistoryKey } from "@/utils/ticketHistory.key";
 
 const SHIPPER_STORAGE_KEY = "delivery_shipper_name";
 
-function subscribeToStorage(callback: () => void) {
-  window.addEventListener("storage", callback);
-
-  return () => {
-    window.removeEventListener("storage", callback);
-  };
-}
-
-function getShipperSnapshot() {
-  return localStorage.getItem(SHIPPER_STORAGE_KEY) ?? "";
-}
-
-function getServerSnapshot() {
-  return "";
-}
-
 export function TicketForm() {
-const savedShipperName = useShipperName();
+  const { mutate } = useSWRConfig();
+  const savedShipperName = useShipperName();
 
   const [editedShipperName, setEditedShipperName] = useState<string | null>(
     null,
@@ -58,11 +48,10 @@ const savedShipperName = useShipperName();
   ];
   const [isShippingFeeEdited, setIsShippingFeeEdited] = useState(false);
 
-
-function handleShipperNameChange(value: string) {
-  setEditedShipperName(value);
-  saveShipperName(value);
-}
+  function handleShipperNameChange(value: string) {
+    setEditedShipperName(value);
+    saveShipperName(value);
+  }
 
   function handleContentChange(value: string) {
     setContent(value);
@@ -81,6 +70,7 @@ function handleShipperNameChange(value: string) {
     setContent("");
     setShipFee("");
     setOtherFee("");
+    setIsShippingFeeEdited(false);
   }
 
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
@@ -138,7 +128,17 @@ function handleShipperNameChange(value: string) {
       if (!response.ok || !result.success) {
         throw new Error(result.message || "Tạo phiếu thất bại");
       }
-      localStorage.setItem(SHIPPER_STORAGE_KEY, name);
+      const historyKey = getTicketHistoryKey(name);
+
+      if (historyKey) {
+        void mutate(historyKey, undefined, {
+          populateCache: true,
+          revalidate: true,
+        }).catch((error) => {
+          console.error("[TICKET_CACHE_INVALIDATION_ERROR]", error);
+        });
+      }
+      saveShipperName(name);
       setEditedShipperName(name);
       clearForm();
 
@@ -161,7 +161,6 @@ function handleShipperNameChange(value: string) {
 
   return (
     <div className="">
-
       <form onSubmit={handleSubmit} className="flex w-full flex-1 flex-col">
         <Card className="mt-4 overflow-hidden rounded-[24px] border-0 bg-white py-0 shadow-none ring-0">
           <CardContent className="p-5 sm:p-6">
@@ -188,7 +187,7 @@ function handleShipperNameChange(value: string) {
                   autoComplete="name"
                   required
                   value={shipperName}
-                  onChange={(e) =>handleShipperNameChange(e.target.value)}
+                  onChange={(e) => handleShipperNameChange(e.target.value)}
                   className="h-full min-w-0 text-[13px] text-[#263F34] input-custom h-11 "
                 />
               </Field>

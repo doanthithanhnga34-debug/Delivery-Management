@@ -8,7 +8,6 @@ import {
   buildTicketAnalysisInput,
   TICKET_ANALYSIS_PROMPT,
 } from "../prompts/ticketAnalysis.prompt";
-import { nullable, properties } from "zod";
 import {
   getGeminiModel,
   getVertexClient,

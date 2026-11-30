@@ -50,7 +50,7 @@ export function TicketHistory({ today }: { today: string }) {
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const maxDate = parseISO(today);
-  const minDate = subDays(maxDate, 6);
+  const minDate = subDays(maxDate, 14);
 
   console.log("[DATE_RANGE]", {
   today,

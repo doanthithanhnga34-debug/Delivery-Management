@@ -1,6 +1,6 @@
 import "server-only";
 
-import { google } from "googleapis";
+import { google, sheets_v4 } from "googleapis";
 import { createPrivateKey } from "node:crypto";
 
 interface ServiceAccountCredentials {
@@ -40,9 +40,7 @@ function getGoogleCredentials() {
     throw new Error("Missing Google Sheets credentials");
   }
 
-  privateKey = privateKey
-    .replace(/\\n/g, "\n")
-    .trim();
+  privateKey = privateKey.replace(/\\n/g, "\n").trim();
 
   try {
     createPrivateKey(privateKey);
@@ -55,20 +53,24 @@ function getGoogleCredentials() {
     privateKey,
   };
 }
+let sheetsClient: sheets_v4.Sheets | null = null;
 
-export function createGoogleSheetsClient() {
+export function createGoogleSheetsClient(): sheets_v4.Sheets {
+  if (sheetsClient) {
+    return sheetsClient;
+  }
+
   const { clientEmail, privateKey } = getGoogleCredentials();
 
   const auth = new google.auth.JWT({
     email: clientEmail,
     key: privateKey,
-    scopes: [
-      "https://www.googleapis.com/auth/spreadsheets",
-    ],
+    scopes: ["https://www.googleapis.com/auth/spreadsheets"],
   });
-
-  return google.sheets({
+  sheetsClient = google.sheets({
     version: "v4",
     auth,
   });
+  console.log("[GOOGLE_SHEETS_CLIENT_INITIALIZED]");
+  return sheetsClient;
 }

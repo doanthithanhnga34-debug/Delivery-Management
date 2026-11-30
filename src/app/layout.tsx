@@ -17,13 +17,6 @@ export const metadata: Metadata = {
     title: "TeokbokkiShip",
   },
 };
-// export const viewport: Viewport = {
-//   colorScheme: 'light dark',
-//   themeColor: [
-//     { media: '(prefers-color-scheme: light)', color: 'white' },
-//     { media: '(prefers-color-scheme: dark)', color: 'black' },
-//   ],
-// }
 
 export const viewport: Viewport = {
   width: "device-width",

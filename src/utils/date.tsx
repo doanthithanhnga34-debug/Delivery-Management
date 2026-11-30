@@ -1,4 +1,3 @@
-
 const VIETNAM_TIMEZONE = "Asia/Ho_Chi_Minh";
 
 // Google Sheets: dd/MM/yyyy HH:mm:ss
@@ -51,9 +50,7 @@ export function parseTicketDate(value: string): Date {
 
   const parsed = new Date(value);
 
-  return Number.isNaN(parsed.getTime())
-    ? new Date(NaN)
-    : parsed;
+  return Number.isNaN(parsed.getTime()) ? new Date(NaN) : parsed;
 }
 
 function getVietnamDateParts(date: Date) {
@@ -126,4 +123,26 @@ export function formatDateTime(value: string): string {
     second: "2-digit",
     hour12: false,
   }).format(date);
+}
+
+const DAYS_TO_FETCH = 15;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const TIMEZONE_OFFSET_MS = 15 * 60 * 60 * 1000;
+
+export function getTicketDateRange() {
+  const now = Date.now();
+
+  const vietnamDate = new Date(now + TIMEZONE_OFFSET_MS);
+
+  const startOfToday =
+    Date.UTC(
+      vietnamDate.getUTCFullYear(),
+      vietnamDate.getUTCMonth(),
+      vietnamDate.getUTCDate(),
+    ) - TIMEZONE_OFFSET_MS;
+
+  return {
+    from: startOfToday - (DAYS_TO_FETCH - 1) * DAY_MS,
+    to: now,
+  };
 }

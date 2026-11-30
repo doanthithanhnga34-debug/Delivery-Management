@@ -1,12 +1,9 @@
-import { AnalyzedTicket, } from "@/types/ticket.types";
+import { AnalyzedTicket } from "@/types/ticket.types";
+import { getTicketHistoryKey } from "@/utils/ticketHistory.key";
 import { useCallback, useEffect, useRef, useState } from "react";
-
-interface TicketResponse {
-  success: boolean;
-  data?: AnalyzedTicket[];
-  message?: string;
-}
+import useSWR from "swr";
 const EMPTY_TICKETS: AnalyzedTicket[] = [];
+const DEDUPING_INTERVAL = 15_000;
 
 interface TicketApiResponse {
   success: boolean;
@@ -14,17 +11,10 @@ interface TicketApiResponse {
   message?: string;
 }
 
-async function fetchTickets(
-  shipperName: string,
-  signal?: AbortSignal,
-): Promise<AnalyzedTicket[]> {
-  const response = await fetch(
-    `/api/tickets?shipperName=${encodeURIComponent(shipperName)}`,
-    {
-      cache: "no-store",
-      signal,
-    },
-  );
+async function fetchTickets(url: string): Promise<AnalyzedTicket[]> {
+  const response = await fetch(url, {
+    cache: "no-store",
+  });
 
   const result = (await response.json()) as TicketApiResponse;
 
@@ -36,89 +26,46 @@ async function fetchTickets(
 }
 
 export function useTicketHistory(shipperName: string) {
-  const name = shipperName.trim();
+  const name = shipperName.trim().toUpperCase();
 
-  const [tickets, setTickets] = useState<AnalyzedTicket[]>([]);
-  const [loadedFor, setLoadedFor] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const key = getTicketHistoryKey(name);
 
-  const requestIdRef = useRef(0);
+  const { data, error, isLoading, isValidating, mutate } = useSWR<
+    AnalyzedTicket[],
+    Error
+  >(key, fetchTickets, {
+    dedupingInterval: DEDUPING_INTERVAL,
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const requestId = ++requestIdRef.current;
+    revalidateOnFocus: false,
+    revalidateOnReconnect: true,
+    revalidateIfStale: true,
 
-    if (!name) {
-      return () => controller.abort();
-    }
+    refreshInterval: 0,
 
-    async function loadInitialTickets() {
-      try {
-        const data = await fetchTickets(name, controller.signal);
+    shouldRetryOnError: false,
+    keepPreviousData: false,
+  });
 
-        if (
-          controller.signal.aborted ||
-          requestId !== requestIdRef.current
-        ) {
-          return;
-        }
-
-        setTickets(data);
-        setError(null);
-        setLoadedFor(name);
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        if (requestId !== requestIdRef.current) return;
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Không thể tải lịch sử phiếu.",
-        );
-
-        setLoadedFor(name);
-      }
-    }
-
-    void loadInitialTickets();
-
-    return () => {
-      controller.abort();
-      requestIdRef.current += 1;
-    };
-  }, [name]);
-
-  // Chỉ gọi khi người dùng Pull to Refresh
   const refetch = useCallback(async (): Promise<void> => {
-    if (!name) return;
-
-    const requestId = ++requestIdRef.current;
+    if (!key) return;
 
     try {
-      const data = await fetchTickets(name);
-
-      if (requestId !== requestIdRef.current) return;
-
-      setTickets(data);
-      setError(null);
-      setLoadedFor(name);
+      await mutate(() => fetchTickets(key), {
+        populateCache: true,
+        revalidate: false,
+        throwOnError: true,
+      });
     } catch (err) {
-      if (requestId !== requestIdRef.current) return;
-
-      // Giữ danh sách cũ, không unmount TicketList.
       console.error("[REFRESH_TICKETS_ERROR]", err);
-
       throw err;
     }
-  }, [name]);
-
-  const isLoading = Boolean(name) && loadedFor !== name;
-  const isCurrent = loadedFor === name;
+  }, [key, mutate]);
 
   return {
-    tickets: isCurrent ? tickets : EMPTY_TICKETS,
+    tickets: data ?? EMPTY_TICKETS,
     isLoading,
-    error: isCurrent ? error : null,
+    isValidating,
+    error: error?.message ?? null,
     refetch,
   };
 }

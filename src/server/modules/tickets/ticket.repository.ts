@@ -3,9 +3,9 @@ import { createGoogleSheetsClient } from "@/server/integrations/googleSheet/goog
 import { SaveTicketInput, Ticket } from "@/types/ticket.types";
 import { mapSheetRowToTicket } from "./ticket.mapper";
 import { columnNumberToLetter } from "@/server/integrations/googleSheet/googleSheet.config";
+import { getTicketDateRange } from "@/utils/date";
 
 const spreadsheetId = process.env.GOOGLE_SPREADSHEET_SHIPPER_ID;
-const DAYS_TO_FETCH = 30;
 
 export async function saveTicketToSheet(input: SaveTicketInput) {
   if (!spreadsheetId) {
@@ -59,13 +59,13 @@ export async function saveTicketToSheet(input: SaveTicketInput) {
 const TIMEZONE_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 function parseSheetDate(value: string): Date | null {
-  const match = value.trim().match(
-    /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/
-  );
+  const match = value
+    .trim()
+    .match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
 
   if (!match) return null;
 
-  const [d, m, y, h, min, s = "0"] = match;
+  const [, d, m, y, h, min, s = "0"] = match;
 
   const day = Number(d);
   const month = Number(m);
@@ -75,10 +75,9 @@ function parseSheetDate(value: string): Date | null {
   const second = Number(s);
 
   const localDate = new Date(
-    Date.UTC(year, month - 1, day, hour, minute, second)
+    Date.UTC(year, month - 1, day, hour, minute, second),
   );
 
-  // Kiểm tra ngày giờ hợp lệ
   if (
     localDate.getUTCFullYear() !== year ||
     localDate.getUTCMonth() !== month - 1 ||
@@ -90,12 +89,16 @@ function parseSheetDate(value: string): Date | null {
     return null;
   }
 
-  return new Date(
-    localDate.getTime() - TIMEZONE_OFFSET_MS
-  );
+  return new Date(localDate.getTime() - TIMEZONE_OFFSET_MS);
 }
 
 export async function getTicketSheet(shipperCode: string): Promise<Ticket[]> {
+  const startedAt = performance.now();
+
+  if (!spreadsheetId) {
+    throw new Error("Missing GOOGLE_SPREADSHEET_SHIPPER_ID");
+  }
+
   const normalizedCode = shipperCode.trim().toUpperCase();
   const config = shipperSheetConfigs[normalizedCode];
 
@@ -106,8 +109,9 @@ export async function getTicketSheet(shipperCode: string): Promise<Ticket[]> {
   const sheets = createGoogleSheetsClient();
   const escapedSheetName = config.sheetName.replace(/'/g, "''");
 
-  // Cột timestamp trong cấu hình đang dùng index từ 0.
-  const timestampColumn = String.fromCharCode(65 + config.timestampColumn);
+  const timestampColumn = columnNumberToLetter(config.timestampColumn + 1);
+
+  const timestampStartedAt = performance.now();
 
   const timestampResponse = await sheets.spreadsheets.values.get({
     spreadsheetId,
@@ -115,33 +119,73 @@ export async function getTicketSheet(shipperCode: string): Promise<Ticket[]> {
     valueRenderOption: "FORMATTED_VALUE",
   });
 
+  const timestampFetchMs = performance.now() - timestampStartedAt;
+
   const dateRows = timestampResponse.data.values ?? [];
 
-  const now = Date.now();
-  const from = now - 30 * 24 * 60 * 60 * 1000;
+  const { from, to } = getTicketDateRange();
 
   const matchingRowNumbers = new Set<number>();
 
-  for (let index = 0; index < dateRows.length; index++) {
+  let firstRow = Infinity;
+  let lastRow = -Infinity;
+  let invalidDates = 0;
+  let outsideRange = 0;
+
+  const filterStartedAt = performance.now();
+
+  for (let index = dateRows.length - 1; index >= 0; index--) {
     const value = String(dateRows[index]?.[0] ?? "");
     const date = parseSheetDate(value);
 
-    if (!date) continue;
+    if (!date) {
+      invalidDates++;
+      continue;
+    }
 
     const timestamp = date.getTime();
+    if (timestamp < from) {
+      outsideRange++;
+      break;
+    }
+    if (timestamp > to) {
+      outsideRange++;
+      continue;
+    }
 
-    if (timestamp >= from && timestamp <= now) {
-      matchingRowNumbers.add(index + 2);
+    const rowNumber = index + 2;
+
+    matchingRowNumbers.add(rowNumber);
+
+    if (rowNumber < firstRow) {
+      firstRow = rowNumber;
+    }
+
+    if (rowNumber > lastRow) {
+      lastRow = rowNumber;
     }
   }
+
+  const filterMs = performance.now() - filterStartedAt;
+
+  console.log("[TICKET_FILTER_DEBUG]", {
+    shipperCode: normalizedCode,
+    totalRows: dateRows.length,
+    invalidDates,
+    outsideRange,
+    matchedRows: matchingRowNumbers.size,
+    firstRow,
+    lastRow,
+    from: new Date(from).toISOString(),
+    to: new Date(to).toISOString(),
+  });
 
   if (matchingRowNumbers.size === 0) {
     return [];
   }
-  const firstRow = Math.min(...matchingRowNumbers);
-  const lastRow = Math.max(...matchingRowNumbers);
-
   const lastColumn = columnNumberToLetter(config.totalColumns);
+
+  const dataStartedAt = performance.now();
 
   const response = await sheets.spreadsheets.values.get({
     spreadsheetId,
@@ -149,8 +193,12 @@ export async function getTicketSheet(shipperCode: string): Promise<Ticket[]> {
     valueRenderOption: "FORMATTED_VALUE",
   });
 
+  const dataFetchMs = performance.now() - dataStartedAt;
+
   const rows = response.data.values ?? [];
   const tickets: Ticket[] = [];
+
+  const mappingStartedAt = performance.now();
 
   for (let index = 0; index < rows.length; index++) {
     const rowNumber = firstRow + index;
@@ -172,6 +220,23 @@ export async function getTicketSheet(shipperCode: string): Promise<Ticket[]> {
       tickets.push(ticket);
     }
   }
+
+  const mappingMs = performance.now() - mappingStartedAt;
+
+  console.log("[TICKET_SHEET_PERFORMANCE]", {
+    shipperCode: normalizedCode,
+    totalTimestampRows: dateRows.length,
+    matchedRows: matchingRowNumbers.size,
+    fetchedRows: rows.length,
+    totalTickets: tickets.length,
+
+    timestampFetchMs: Math.round(timestampFetchMs),
+    filterMs: Math.round(filterMs),
+    dataFetchMs: Math.round(dataFetchMs),
+    mappingMs: Math.round(mappingMs),
+
+    totalMs: Math.round(performance.now() - startedAt),
+  });
 
   return tickets;
 }

@@ -13,10 +13,7 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
 
-    const shipperName = searchParams
-      .get("shipperName")
-      ?.trim()
-      .toUpperCase();
+    const shipperName = searchParams.get("shipperName")?.trim().toUpperCase();
 
     if (!shipperName) {
       return NextResponse.json(
@@ -27,15 +24,16 @@ export async function GET(request: Request) {
         { status: 400 },
       );
     }
-
-    // 1. Google Sheets
     const sheetStartedAt = performance.now();
 
     const tickets = await getTicketSheet(shipperName);
+    console.log("[SHEET_FETCH_MS]", {
+      duration: Math.round(performance.now() - sheetStartedAt),
+      totalTickets: tickets.length,
+    });
 
     const sheetDuration = performance.now() - sheetStartedAt;
 
-    // 2. Regex
     const regexStartedAt = performance.now();
 
     const regexTickets = tickets.map(analyzeTicket);
@@ -49,38 +47,33 @@ export async function GET(request: Request) {
     let mergeDuration = 0;
     let aiRecords = 0;
 
-    // 3. AI database
     if (ticketIds.length > 0) {
       const aiStartedAt = performance.now();
 
       try {
-        const aiMap =
-          await getCompletedTicketAnalyses(ticketIds);
+        const aiMap = await getCompletedTicketAnalyses(ticketIds);
+
+        console.log("[TURSO_FETCH_MS]", {
+          duration: Math.round(performance.now() - aiStartedAt),
+          aiRecords: aiMap.size,
+        });
 
         aiDuration = performance.now() - aiStartedAt;
         aiRecords = aiMap.size;
 
-        // 4. Merge
         const mergeStartedAt = performance.now();
 
         analyzedTickets = regexTickets.map((ticket) =>
-          mergeTicketAnalysis(
-            ticket,
-            aiMap.get(ticket.id),
-          ),
+          mergeTicketAnalysis(ticket, aiMap.get(ticket.id)),
         );
 
-        mergeDuration =
-          performance.now() - mergeStartedAt;
+        mergeDuration = performance.now() - mergeStartedAt;
       } catch (error) {
         aiDuration = performance.now() - aiStartedAt;
 
         console.error("[GET_TICKETS_AI_FALLBACK]", {
           shipperName,
-          message:
-            error instanceof Error
-              ? error.message
-              : "Unknown error",
+          message: error instanceof Error ? error.message : "Unknown error",
         });
       }
     }
@@ -120,9 +113,7 @@ type CreateTicketRequest = {
   otherFee: number;
 };
 
-function isValidTicketInput(
-  value: unknown,
-): value is CreateTicketRequest {
+function isValidTicketInput(value: unknown): value is CreateTicketRequest {
   if (!value || typeof value !== "object") {
     return false;
   }
@@ -158,9 +149,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (
-  !isValidTicketInput(body)
-  ) {
+  if (!isValidTicketInput(body)) {
     return NextResponse.json(
       {
         success: false,
@@ -174,8 +163,7 @@ export async function POST(request: Request) {
   const deliveryDate = new Date().toISOString();
   let ticket: Awaited<ReturnType<typeof createTicket>>;
 
-
-   try {
+  try {
     ticket = await createTicket({
       shipperName,
       content,

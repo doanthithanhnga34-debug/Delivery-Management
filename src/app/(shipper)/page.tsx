@@ -13,7 +13,7 @@ export default function CreatePage() {
           </h1>
 
           <span className="rounded-full border  px-2.5 py-1 font-mono text-[11px] font-bold text-primary">
-            #1234s
+            #TAGA
           </span>
         </div>
 

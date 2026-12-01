@@ -21,7 +21,6 @@ export const shipperSheetConfigs: Record<
     ticketId:12,
     totalColumns: 15,
   },
-
   HUY: {
     sheetName: "HUY",
     timestampColumn: 0,
@@ -31,4 +30,13 @@ export const shipperSheetConfigs: Record<
     ticketId:12,
     totalColumns: 15,
   },
+  TAI:{
+    sheetName: "TAI",
+    timestampColumn: 0,
+    contentColumn: 1,
+    shippingFeeColumn: 4,
+    otherFeeColumn:5,
+    ticketId:12,
+    totalColumns: 15,
+  }
 };

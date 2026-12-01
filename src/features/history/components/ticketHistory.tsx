@@ -326,11 +326,11 @@ export function TicketHistory({ today }: { today: string }) {
             <div className="flex items-center gap-1.5">
               <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
               <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                Tiền ship:
+                Tổng số phiếu:
               </span>
             </div>
             <span className="font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400">
-              +{formatCurrency(totalShipEarnings)}
+              {filteredTickets.length}
             </span>
           </div>
 

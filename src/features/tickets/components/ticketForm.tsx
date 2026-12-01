@@ -234,10 +234,12 @@ export function TicketForm() {
                 <Input
                   id="ticket-fee"
                   type="text"
+                  inputMode="numeric"
                   placeholder="Nhập phí ship"
                   value={shipFee ? Number(shipFee).toLocaleString("vi-VN") : ""}
                   onChange={(event) => {
-                    setShipFee(event.target.value);
+                    const digits = event.target.value.replace(/\D/g, "");
+                    setShipFee(digits);
                     setIsShippingFeeEdited(true);
                   }}
                   className="input-custom h-12"

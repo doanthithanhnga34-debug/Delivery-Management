@@ -330,7 +330,7 @@ export function TicketHistory({ today }: { today: string }) {
               </span>
             </div>
             <span className="font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400">
-              {filteredTickets.length}
+              {filteredTickets.length} phiếu
             </span>
           </div>
 

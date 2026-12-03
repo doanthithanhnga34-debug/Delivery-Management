@@ -1,6 +1,11 @@
+import { NextResponse } from "next/server";
 
-async function GET(request: Request) {
-  const url = new URL(request.url);
-  const shipperName = url.searchParams.get("shipperName")?.trim().toUpperCase();
-
+export async function GET() {
+  return NextResponse.json(
+    {
+      success: false,
+      message: "Not implemented",
+    },
+    { status: 501 },
+  );
 }

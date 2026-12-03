@@ -1,10 +1,4 @@
-import { toBlob } from "html-to-image";
-
-import { toPng } from "html-to-image";
 import html2canvas from "html2canvas-pro";
-
-const MAX_IMAGE_WIDTH = 16000;
-const MAX_IMAGE_HEIGHT = 16000;
 const MAX_IMAGE_PIXELS = 64_000_000;
 // const MAX_IMAGE_PIXELS = 32_000_000;
 const MAX_IMAGE_SIDE = 12_000;
@@ -27,10 +21,28 @@ export async function createReportImage(
 ): Promise<File> {
   await document.fonts.ready;
 
+  if (!element.isConnected) {
+    throw new DOMException(
+      "Report element was unmounted",
+      "AbortError",
+    );
+  }
+
   const width = Math.ceil(element.scrollWidth);
   const height = Math.ceil(element.scrollHeight);
 
-  if (!width || !height) {
+  if (width <= 0 || height <= 0) {
+    console.warn("[REPORT_INVALID_DIMENSIONS]", {
+      filename,
+      isConnected: element.isConnected,
+      scrollWidth: element.scrollWidth,
+      scrollHeight: element.scrollHeight,
+      offsetWidth: element.offsetWidth,
+      offsetHeight: element.offsetHeight,
+      display: getComputedStyle(element).display,
+      visibility: getComputedStyle(element).visibility,
+    });
+
     throw new Error("Không tìm thấy nội dung báo cáo.");
   }
 
@@ -82,12 +94,31 @@ export async function createReportImage(
 export async function createReportImages(
   elements: HTMLElement[],
   baseName: string,
+  signal?: AbortSignal,
 ): Promise<File[]> {
   const files: File[] = [];
+
   for (let i = 0; i < elements.length; i++) {
+    signal?.throwIfAborted();
+
+    const element = elements[i];
+
+    if (!element.isConnected) {
+      throw new DOMException(
+        "Report element was unmounted",
+        "AbortError",
+      );
+    }
+
     const name = `${baseName}-${i + 1}-${elements.length}.png`;
-    files.push(await createReportImage(elements[i], name));
+
+    const file = await createReportImage(element, name);
+
+    signal?.throwIfAborted();
+
+    files.push(file);
   }
+
   return files;
 }
 

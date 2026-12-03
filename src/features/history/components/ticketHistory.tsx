@@ -3,6 +3,7 @@
 import {
   Calendar,
   DollarSign,
+  HandCoins,
   ImageIcon,
   Siren,
   TrendingUp,
@@ -53,10 +54,10 @@ export function TicketHistory({ today }: { today: string }) {
   const minDate = subDays(maxDate, 14);
 
   console.log("[DATE_RANGE]", {
-  today,
-  minDate: format(minDate, "dd/MM/yyyy"),
-  maxDate: format(maxDate, "dd/MM/yyyy"),
-});
+    today,
+    minDate: format(minDate, "dd/MM/yyyy"),
+    maxDate: format(maxDate, "dd/MM/yyyy"),
+  });
 
   const filteredTickets = useMemo(() => {
     const todayDate = parseISO(today);
@@ -147,48 +148,93 @@ export function TicketHistory({ today }: { today: string }) {
   // Giữ pages mới nhất để effect đọc mà không cần đưa vào dependency
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
-  useEffect(() => {
-    let cancelled = false;
+useEffect(() => {
+  const controller = new AbortController();
+  const { signal } = controller;
 
-    // Chỉ set khi thực sự cần, tránh re-render thừa
-    setReportFiles((prev) => (prev.length === 0 ? prev : []));
+  setReportFiles((prev) =>
+    prev.length === 0 ? prev : [],
+  );
 
-    const pageCount = pagesRef.current.length;
-    if (pageCount === 0 || !shipperName) {
-      setIsPreparing(false);
-      return;
-    }
+  const pageCount = pagesRef.current.length;
 
-    setIsPreparing(true);
+  if (pageCount === 0 || !shipperName) {
+    setIsPreparing(false);
+    return;
+  }
 
-    const timer = window.setTimeout(async () => {
-      try {
-        await document.fonts.ready;
-        if (cancelled) return;
+  setIsPreparing(true);
 
-        const elements = pageRefs.current
-          .slice(0, pageCount)
-          .filter((el): el is HTMLDivElement => el !== null);
+  const timer = window.setTimeout(async () => {
+    try {
+      await document.fonts.ready;
 
-        const safeName = shipperName.trim().replace(/[^\p{L}\p{N}-]+/gu, "-");
-        const files = await createReportImages(
-          elements,
-          `bao-cao-${safeName}-${today}`,
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => resolve());
+        });
+      });
+
+      signal.throwIfAborted();
+
+      const elements = pageRefs.current
+        .slice(0, pageCount)
+        .filter(
+          (el): el is HTMLDivElement =>
+            el !== null && el.isConnected,
         );
 
-        if (!cancelled) setReportFiles(files);
-      } catch (e) {
-        console.error("[PREPARE_REPORT_ERROR]", e);
-      } finally {
-        if (!cancelled) setIsPreparing(false);
-      }
-    }, 400);
+      console.table(
+        elements.map((el, index) => ({
+          page: index + 1,
+          connected: el.isConnected,
+          width: el.scrollWidth,
+          height: el.scrollHeight,
+        })),
+      );
 
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [reportKey]);
+      if (elements.length !== pageCount) {
+        throw new Error(
+          "Nội dung báo cáo chưa được render đầy đủ.",
+        );
+      }
+
+      const safeName = shipperName
+        .trim()
+        .replace(/[^\p{L}\p{N}-]+/gu, "-");
+
+      const files = await createReportImages(
+        elements,
+        `bao-cao-${safeName}-${today}`,
+        signal,
+      );
+
+      signal.throwIfAborted();
+
+      setReportFiles(files);
+    } catch (error) {
+      if (signal.aborted) return;
+
+      if (
+        error instanceof DOMException &&
+        error.name === "AbortError"
+      ) {
+        return;
+      }
+
+      console.error("[PREPARE_REPORT_ERROR]", error);
+    } finally {
+      if (!signal.aborted) {
+        setIsPreparing(false);
+      }
+    }
+  }, 400);
+
+  return () => {
+    controller.abort();
+    window.clearTimeout(timer);
+  };
+}, [reportKey]);
 
   async function handleExportAndShare() {
     if (isExporting || isPreparing) return;
@@ -256,7 +302,10 @@ export function TicketHistory({ today }: { today: string }) {
           </span>
         </button>
 
-        <div className="absolute -left-[99999px] top-0">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed -left-[10000px] top-0 w-max bg-white"
+        >
           {pages.map((pageTickets, i) => (
             <div
               key={i}
@@ -282,7 +331,9 @@ export function TicketHistory({ today }: { today: string }) {
             <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             <span>Lọc phiếu theo ngày:</span>
           </span>
-          <span className="text-[11px]">{filteredTickets.length} phiếu</span>
+          <span className="text-[11px] text-primary">
+            {filteredTickets.length} phiếu
+          </span>
         </div>
         <div className="rounded-xl bg-zinc-200/60 dark:bg-zinc-800/80 p-1 flex items-center justify-between text-xs font-medium transition-all">
           {filterOptions.map((option) => {
@@ -322,32 +373,29 @@ export function TicketHistory({ today }: { today: string }) {
 
         {/* Summary */}
         <div className="grid grid-cols-2 gap-2">
-
-           <div className="p-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-800/50 flex items-center justify-between">
+          <div className="flex flex-col items-center justify-content p-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-800/50 ">
             <div className="flex items-center gap-1.5">
               <DollarSign className="w-3.5 h-3.5 text-blue-600" />
               <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                Tổng tiền ship:
+                Tổng tiền ship
               </span>
             </div>
-            <span className="font-mono font-bold text-xs text-blue-700 dark:text-blue-400">
+            <span className="mt-1 font-mono font-bold text-sm text-blue-700 dark:text-blue-400 text-center">
               {formatCurrency(totalCodAmount)}
             </span>
           </div>
 
-          <div className="p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-800/50 flex items-center justify-between">
+          <div className="flex flex-col items-center justify-content p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-800/50 flex-col items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
+              <HandCoins className="w-3.5 h-3.5 text-emerald-600" />
               <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                Tổng tiền chành/ khác:
+                Tổng tiền chành/ khác
               </span>
             </div>
-            <span className="font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400">
+            <span className="mt-1 font-mono font-bold text-sm text-emerald-700 dark:text-emerald-400">
               {formatCurrency(totalOtherFee)}
             </span>
           </div>
-
-         
         </div>
 
         {/* Ticket Feed */}

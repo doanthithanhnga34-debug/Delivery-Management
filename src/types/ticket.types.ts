@@ -54,7 +54,6 @@ export type TicketPayment = {
 export interface TicketAnalysis {
   deliveryAddress: string | null;
   addressConfidence: number | null;
-
   carrier: TicketCarrier;
   payment: TicketPayment | null;
   invoiceAddress: string | null;

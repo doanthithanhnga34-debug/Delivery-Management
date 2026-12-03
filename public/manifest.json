@@ -1,6 +1,6 @@
 {
-  "name": "TeokbokkiShip",
-  "short_name": "TeokbokkiShip",
+  "name": "Teokbokki Ship",
+  "short_name": "Teokbokki Ship",
   "description": "Tạo phiếu cho shipper",
   "start_url": "/",
   "display": "standalone",

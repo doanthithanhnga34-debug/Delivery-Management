@@ -101,8 +101,8 @@ export function TicketHistory({ today }: { today: string }) {
       );
   }, [tickets, dateFilter, selectedDate, today]);
 
-  const totalShipEarnings = useMemo(() => {
-    return filteredTickets.reduce((sum, o) => sum + (o.shippingFee || 0), 0);
+  const totalOtherFee = useMemo(() => {
+    return filteredTickets.reduce((sum, o) => sum + (o.otherFee || 0), 0);
   }, [filteredTickets]);
 
   const totalCodAmount = useMemo(() => {
@@ -322,29 +322,32 @@ export function TicketHistory({ today }: { today: string }) {
 
         {/* Summary */}
         <div className="grid grid-cols-2 gap-2">
-          <div className="p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-800/50 flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
-              <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                Tổng số phiếu:
-              </span>
-            </div>
-            <span className="font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400">
-              {filteredTickets.length} phiếu
-            </span>
-          </div>
 
-          <div className="p-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-800/50 flex items-center justify-between">
+           <div className="p-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-800/50 flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <DollarSign className="w-3.5 h-3.5 text-blue-600" />
               <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
-                Tiền:
+                Tổng tiền ship:
               </span>
             </div>
             <span className="font-mono font-bold text-xs text-blue-700 dark:text-blue-400">
               {formatCurrency(totalCodAmount)}
             </span>
           </div>
+
+          <div className="p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-800/50 flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
+              <span className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                Tổng tiền chành/ khác:
+              </span>
+            </div>
+            <span className="font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400">
+              {formatCurrency(totalOtherFee)}
+            </span>
+          </div>
+
+         
         </div>
 
         {/* Ticket Feed */}
